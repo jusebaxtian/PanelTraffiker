@@ -4,7 +4,7 @@ import { fetchAllAccountsBilling } from "@/lib/metaAds";
 import { getOrBuildSnapshot } from "@/lib/reporteDiarioSnapshot";
 import { checkAdAccountStatusChanges } from "@/lib/adStatusWatch";
 import { bogotaDateString, bogotaYesterdayDateString } from "@/lib/bogota";
-import { buildCampaignSpendMessage } from "@/lib/campaignSpendReport";
+import { fetchCampaignSpend, campaignSpendSection } from "@/lib/campaignSpendReport";
 
 const ACCOUNT_STATUS_LABEL: Record<number, string> = {
   1: "Activa",
@@ -94,14 +94,20 @@ export async function GET() {
     lines.push(`Total gasto del día: <b>$ ${money(totalGasto)}</b>`);
     lines.push(`Total leads CRM: <b>${money(totalLeadsCrm)}</b>`);
 
-    await sendTelegramMessage(lines.join("\n"));
-
-    // Segundo mensaje: todas las campañas que gastaron ayer (va aparte para
-    // no pasar el límite de 4.096 caracteres de Telegram).
+    // Cuadro de todas las campañas que gastaron ayer, en el mismo mensaje.
+    // Si con él el mensaje pasa el límite de Telegram (4.096), va aparte.
+    let campaignLines: string[] = [];
     try {
-      await sendTelegramMessage(await buildCampaignSpendMessage(yesterday));
+      campaignLines = campaignSpendSection(await fetchCampaignSpend(yesterday));
     } catch {
-      // si falla, el reporte principal ya salió
+      // si falla, el reporte sale sin el cuadro de campañas
+    }
+    const full = [...lines, ...campaignLines].join("\n");
+    if (full.length <= 4000) {
+      await sendTelegramMessage(full);
+    } else {
+      await sendTelegramMessage(lines.join("\n"));
+      await sendTelegramMessage(campaignLines.join("\n").trim());
     }
 
     // Además del reporte, revisa si alguna cuenta publicitaria cambió de
