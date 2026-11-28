@@ -4,6 +4,7 @@ import { fetchAllAccountsBilling } from "@/lib/metaAds";
 import { getOrBuildSnapshot } from "@/lib/reporteDiarioSnapshot";
 import { checkAdAccountStatusChanges } from "@/lib/adStatusWatch";
 import { bogotaDateString, bogotaYesterdayDateString } from "@/lib/bogota";
+import { buildCampaignSpendMessage } from "@/lib/campaignSpendReport";
 
 const ACCOUNT_STATUS_LABEL: Record<number, string> = {
   1: "Activa",
@@ -94,6 +95,14 @@ export async function GET() {
     lines.push(`Total leads CRM: <b>${money(totalLeadsCrm)}</b>`);
 
     await sendTelegramMessage(lines.join("\n"));
+
+    // Segundo mensaje: todas las campañas que gastaron ayer (va aparte para
+    // no pasar el límite de 4.096 caracteres de Telegram).
+    try {
+      await sendTelegramMessage(await buildCampaignSpendMessage(yesterday));
+    } catch {
+      // si falla, el reporte principal ya salió
+    }
 
     // Además del reporte, revisa si alguna cuenta publicitaria cambió de
     // estado desde la última vez y avisa aparte si es el caso.
