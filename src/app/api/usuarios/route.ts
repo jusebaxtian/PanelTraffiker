@@ -15,6 +15,10 @@ export async function GET() {
 
   const protectedId = await getProtectedSuperAdminId();
 
+  // El Owner (la cuenta principal) queda oculto de la lista para todos los
+  // roles, incluidos otros SuperAdmin.
+  const visibleUsers = (data ?? []).filter((u) => u.id !== protectedId);
+
   // Última actividad: lo más reciente entre el aviso del navegador
   // (last_seen_*) y la última renovación del acceso (respaldo para quienes
   // aún no tienen un aviso guardado). Para el respaldo, la ciudad, IP y
@@ -32,7 +36,7 @@ export async function GET() {
   for (const h of history ?? []) if (!lastHistory.has(h.user_id)) lastHistory.set(h.user_id, h);
 
   return NextResponse.json({
-    data: (data ?? []).map((u) => {
+    data: visibleUsers.map((u) => {
       const seenAt: string | null = u.last_seen_at ?? null;
       const tAt: string | null = tokenAt.get(u.id) ?? null;
       const useSeen = !!seenAt && (!tAt || new Date(seenAt) >= new Date(tAt));

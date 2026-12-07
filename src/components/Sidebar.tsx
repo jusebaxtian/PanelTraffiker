@@ -25,6 +25,7 @@ interface CurrentUser {
   email: string;
   role: "superadmin" | "admin";
   module_permissions: string[];
+  is_owner?: boolean;
 }
 
 export default function Sidebar() {
@@ -193,7 +194,7 @@ export default function Sidebar() {
               {user.full_name || user.email}
             </p>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              {isSuperAdmin ? "SuperAdmin" : "Admin"}
+              {user.is_owner ? "Owner" : isSuperAdmin ? "SuperAdmin" : "Admin"}
             </p>
             <button onClick={logout} className="mt-2 text-xs font-medium" style={{ color: "var(--critical)" }}>
               Cerrar sesión

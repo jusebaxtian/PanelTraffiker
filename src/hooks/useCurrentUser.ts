@@ -8,6 +8,7 @@ export interface CurrentUser {
   full_name: string;
   role: "superadmin" | "admin";
   module_permissions: string[];
+  is_owner?: boolean;
 }
 
 export function useCurrentUser() {

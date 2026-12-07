@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { supabaseServerAuth } from "@/lib/supabaseServerAuth";
 import { requestInfo } from "@/lib/requestInfo";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isOwnerId } from "@/lib/auth";
 import { MAX_LOGINS_PER_USER } from "@/lib/loginHistory";
 import {
   ACTIVITY_COOKIE,
@@ -42,6 +42,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
   const user = { id: userId };
+
+  // El Owner (la cuenta principal) no deja ningún registro: ni historial de
+  // ingresos ni última actividad. Solo se renueva su cookie de sesión.
+  if (await isOwnerId(userId)) {
+    const response = NextResponse.json({ ok: true, owner: true });
+    if (event !== "timeout") response.cookies.set(ACTIVITY_COOKIE, String(Date.now()), activityCookieOptions);
+    return response;
+  }
 
   const supabase = supabaseServer();
 

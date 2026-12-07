@@ -15,6 +15,10 @@ export interface UserProfile {
   role: Role;
   active: boolean;
   module_permissions: string[];
+  // El Owner es la cuenta principal del sistema (el primer SuperAdmin).
+  // Tiene todos los permisos de un SuperAdmin, pero está oculto de la lista
+  // de Usuarios para todos los roles y no deja ningún registro de actividad.
+  is_owner: boolean;
 }
 
 export async function getCurrentUser(): Promise<UserProfile | null> {
@@ -28,6 +32,8 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
   const { data: profile } = await supabase.from("user_profiles").select("*").eq("id", user.id).maybeSingle();
   if (!profile || !profile.active) return null;
 
+  const ownerId = await getProtectedSuperAdminId();
+
   // Un Admin que lleva más de 30 minutos sin actividad ya no tiene sesión
   // válida (el SuperAdmin nunca se vence).
   const cookieStore = await cookies();
@@ -40,7 +46,14 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     role: profile.role,
     active: profile.active,
     module_permissions: profile.module_permissions ?? [],
+    is_owner: profile.id === ownerId,
   };
+}
+
+// El Owner (la cuenta principal) está oculto de la lista de Usuarios y no
+// deja registros de actividad. Es el mismo SuperAdmin protegido.
+export async function isOwnerId(userId: string): Promise<boolean> {
+  return userId === (await getProtectedSuperAdminId());
 }
 
 export function hasModuleAccess(user: UserProfile, moduleKey: ModuleKey): boolean {
